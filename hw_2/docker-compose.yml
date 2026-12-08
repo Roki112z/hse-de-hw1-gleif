@@ -1,0 +1,116 @@
+name: hse-gleif-hw2
+
+x-airflow: &airflow
+  image: hse-gleif-airflow:2.10.5-dbt1.9
+  build: .
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/hw_2/dags
+    AIRFLOW__CORE__PARALLELISM: "4"
+    AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+    AIRFLOW__WEBSERVER__WORKERS: "1"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?run python configure.py}@postgres:5432/airflow_meta
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?run python configure.py}
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEB_SECRET:?run python configure.py}
+    WAREHOUSE_HOST: postgres
+    WAREHOUSE_PORT: "5432"
+    WAREHOUSE_DB: gleif
+    WAREHOUSE_USER: gleif_etl
+    WAREHOUSE_PASSWORD: ${WAREHOUSE_PASSWORD:?run python configure.py}
+    DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    DBT_LOG_PATH: /tmp/dbt-logs
+    DBT_TARGET_PATH: /tmp/dbt-target
+    PYTHONDONTWRITEBYTECODE: "1"
+  volumes:
+    - ./dags:/opt/airflow/hw_2/dags:ro
+    - ./src:/opt/airflow/hw_2/src:ro
+    - ./sql:/opt/airflow/hw_2/sql:ro
+    - ./dbt:/opt/airflow/hw_2/dbt:ro
+    - ./sample_data:/opt/airflow/hw_2/sample_data:ro
+    - ./scripts:/opt/airflow/hw_2/scripts:ro
+    - airflow_logs:/opt/airflow/logs
+
+services:
+  postgres:
+    image: postgres:16.16-alpine3.23
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_DB: airflow_meta
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?run python configure.py}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow", "-d", "airflow_meta"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  warehouse-init:
+    image: postgres:16.16-alpine3.23
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      PGHOST: postgres
+      PGPASSWORD: ${AIRFLOW_DB_PASSWORD:?run python configure.py}
+      WAREHOUSE_PASSWORD: ${WAREHOUSE_PASSWORD:?run python configure.py}
+    volumes:
+      - ./sql:/sql:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        psql -X -v ON_ERROR_STOP=1 -U airflow -d airflow_meta <<'SQL'
+        \getenv warehouse_password WAREHOUSE_PASSWORD
+        SELECT format('CREATE ROLE gleif_etl LOGIN PASSWORD %L', :'warehouse_password')
+        WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gleif_etl') \gexec
+        SELECT 'CREATE DATABASE gleif OWNER gleif_etl'
+        WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'gleif') \gexec
+        SQL
+        PGPASSWORD="$$WAREHOUSE_PASSWORD" psql -X -v ON_ERROR_STOP=1 -1 -U gleif_etl -d gleif -f /sql/warehouse.sql
+
+  airflow-init:
+    <<: *airflow
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      <<: *airflow-env
+      ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?run python configure.py}
+    command:
+      - bash
+      - -ec
+      - |
+        airflow db migrate
+        if ! airflow users list --output json | python -c 'import json,sys; sys.exit(0 if any(row["username"]=="admin" for row in json.load(sys.stdin)) else 1)'; then
+          airflow users create --username admin --password "$$ADMIN_PASSWORD" --firstname Local --lastname Admin --role Admin --email admin@example.invalid
+        fi
+
+  scheduler:
+    <<: *airflow
+    depends_on: &ready
+      airflow-init: {condition: service_completed_successfully}
+      warehouse-init: {condition: service_completed_successfully}
+    command: scheduler
+    healthcheck:
+      test: ["CMD", "airflow", "jobs", "check", "--job-type", "SchedulerJob", "--local"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 60s
+
+  webserver:
+    <<: *airflow
+    depends_on: *ready
+    command: webserver
+    ports:
+      - "127.0.0.1:${AIRFLOW_WEB_PORT:-18080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 60s
+
+volumes:
+  pgdata:
+  airflow_logs:

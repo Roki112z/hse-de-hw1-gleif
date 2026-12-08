@@ -1,0 +1,35 @@
+dag_id=gleif_company_links run_id=manual__snapshot_a__20261208T195016438472Z batch_id=snapshot_a
+ingest_raw: success
+build_staging: success
+check_quality: success
+apply_history: success
+verify_result: success
+dag_state=success
+[ingest_raw] [2026-12-08T19:50:21.385+0000] {gleif_pipeline.py:79} INFO - raw batch=snapshot_a rows=4 sha256=ed2de0df5626b8025defce4354a542b14996994f4f477f9267dca919f2793c5f inserted=True
+[build_staging] 19:50:24  Finished running 2 view models in 0 hours 0 minutes and 0.18 seconds (0.18s).
+[build_staging] 19:50:24  Done. PASS=2 WARN=0 ERROR=0 SKIP=0 TOTAL=2
+[check_quality] [2026-12-08T19:50:25.073+0000] {gleif_pipeline.py:108} INFO - batch=snapshot_a {"batch_id": "snapshot_a", "duplicate_keys": 0, "expected": 4, "invalid_entities": 0, "invalid_evidence": 0, "invalid_relationships": 0, "missing_or_unparseable": 0, "rows": 4}
+[apply_history] [2026-12-08T19:50:26.308+0000] {gleif_pipeline.py:108} INFO - batch=snapshot_a {"batch_id": "snapshot_a", "closed_versions": 0, "inserted_versions": 4, "status": "applied"}
+[verify_result] [2026-12-08T19:50:29.272+0000] {gleif_pipeline.py:108} INFO - batch=snapshot_a {"as_of_differences": 0, "as_of_rows": 4, "batch_id": "snapshot_a", "current_rows": 4, "distinct_current_keys": 4, "history_rows": 4}
+{
+  "raw": [
+    {
+      "batch_id": "snapshot_a",
+      "expected_rows": 4,
+      "raw_rows": 4,
+      "content_sha256": "ed2de0df5626b8025defce4354a542b14996994f4f477f9267dca919f2793c5f"
+    }
+  ],
+  "applied": [
+    {
+      "batch_id": "snapshot_a",
+      "snapshot_at": "2026-11-29 08:00:00+00:00",
+      "inserted_versions": 4,
+      "closed_versions": 0
+    }
+  ],
+  "history_rows": 4,
+  "current_rows": 4,
+  "unique_current_keys": 4,
+  "history_fingerprint": "305e52fa54aa5132d6094abe91856594"
+}

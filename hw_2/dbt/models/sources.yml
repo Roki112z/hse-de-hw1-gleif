@@ -1,0 +1,7 @@
+version: 2
+sources:
+  - name: gleif_raw
+    schema: raw
+    tables:
+      - name: relationship
+        description: Original JSON objects in a fixed, complete input batch.

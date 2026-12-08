@@ -1,0 +1,4 @@
+# Airflow and psycopg2 are supplied by the versioned Airflow base image.
+# Install dbt into a separate virtual environment.
+dbt-core==1.9.8
+dbt-postgres==1.9.1

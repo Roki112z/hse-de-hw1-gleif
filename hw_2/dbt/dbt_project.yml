@@ -1,0 +1,8 @@
+name: gleif
+version: '1.0.0'
+config-version: 2
+profile: gleif
+model-paths: [models]
+models:
+  gleif:
+    +materialized: view

@@ -1,0 +1,58 @@
+Pager usage is off.
+Null display is "(open)".
+SET
+RAW | declared vs stored rows and input fingerprints
+  batch_id   |      snapshot_at       | declared_rows | stored_rows |                          content_sha256
+-------------+------------------------+---------------+-------------+------------------------------------------------------------------
+ snapshot_a  | 2026-11-29 08:00:00+00 |             4 |           4 | ed2de0df5626b8025defce4354a542b14996994f4f477f9267dca919f2793c5f
+ snapshot_b  | 2026-11-30 08:00:00+00 |             4 |           4 | c58bab04beed6710e1bf051d3986aeb093f73cc65af29426a3f8bbfaf6a8a15f
+ bad_quality | 2026-12-01 08:00:00+00 |             4 |           4 | b2f98c47b9d97fcb7c10fa60c6cd2a76e796bd3caba1df519738e1a6f3a7f8b4
+(3 rows)
+
+RAW | one source object from the first fixture
+  batch_id  | row_no |                                                  jsonb_pretty
+------------+--------+-----------------------------------------------------------------------------------------------------------------
+ snapshot_a |      1 | {                                                                                                              +
+            |        |     "foreign_lei": "1VUV7VQFKUOQSJ21A208",                                                                     +
+            |        |     "last_update": "2026-02-26 07:37:05+00:00",                                                                +
+            |        |     "russian_lei": "253400B2D4HEEB176H41",                                                                     +
+            |        |     "evidence_url": "https://api.gleif.org/api/v1/lei-records/253400B2D4HEEB176H41/direct-parent-relationship",+
+            |        |     "foreign_name": "CREDIT AGRICOLE CORPORATE AND INVESTMENT BANK",                                           +
+            |        |     "russian_name": "\"Креди Агриколь Корпоративный и Инвестиционный Банк\" акционерное общество",             +
+            |        |     "relationship_type": "IS_DIRECTLY_CONSOLIDATED_BY",                                                        +
+            |        |     "corroboration_level": "PARTIALLY_CORROBORATED",                                                           +
+            |        |     "registration_status": "PUBLISHED",                                                                        +
+            |        |     "relationship_status": "ACTIVE",                                                                           +
+            |        |     "foreign_jurisdiction": "FR"                                                                               +
+            |        | }
+(1 row)
+
+STG | normalized rows and key coverage by input
+  batch_id   | rows | distinct_keys | missing_keys | domestic_parents |  latest_source_update
+-------------+------+---------------+--------------+------------------+------------------------
+ bad_quality |    4 |             4 |            0 |                1 | 2026-11-30 06:00:00+00
+ snapshot_a  |    4 |             4 |            0 |                0 | 2026-09-17 08:30:56+00
+ snapshot_b  |    4 |             4 |            0 |                0 | 2026-11-30 06:00:00+00
+(3 rows)
+
+OPS | accepted batches and SCD2 mutations
+  batch_id  |      snapshot_at       | inserted_versions | closed_versions
+------------+------------------------+-------------------+-----------------
+ snapshot_a | 2026-11-29 08:00:00+00 |                 4 |               0
+ snapshot_b | 2026-11-30 08:00:00+00 |                 2 |               2
+(2 rows)
+
+ODS | current key uniqueness and total historical versions
+ current_rows | distinct_keys | duplicate_or_missing_keys | history_rows
+--------------+---------------+---------------------------+--------------
+            4 |             4 |                         0 |            6
+(1 row)
+
+ODS | changed, removed and added sample links, with UTC validity intervals [from, to)
+      scenario       |     russian_lei      |                     foreign_name                     |       valid_from       |        valid_to        | is_current | opened_by  | closed_by
+---------------------+----------------------+------------------------------------------------------+------------------------+------------------------+------------+------------+------------
+ changed parent name | 253400B2D4HEEB176H41 | CREDIT AGRICOLE CORPORATE AND INVESTMENT BANK        | 2026-11-29 08:00:00+00 | 2026-11-30 08:00:00+00 | f          | snapshot_a | snapshot_b
+ changed parent name | 253400B2D4HEEB176H41 | CREDIT AGRICOLE CORPORATE AND INVESTMENT BANK [DEMO] | 2026-11-30 08:00:00+00 | (open)                 | t          | snapshot_b | (open)
+ entered snapshot B  | 253400E66QH7F01AGQ96 | DENİZBANK ANONİM ŞİRKETİ                             | 2026-11-30 08:00:00+00 | (open)                 | t          | snapshot_b | (open)
+ left snapshot B     | 253400Q24T70CT4GBC85 | GLENMARK PHARMACEUTICALS LIMITED                     | 2026-11-29 08:00:00+00 | 2026-11-30 08:00:00+00 | f          | snapshot_a | snapshot_b
+(4 rows)
